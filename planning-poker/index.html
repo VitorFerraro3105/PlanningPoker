@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planning poker</title>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--table:#2142c7;--deep:#15298a;--ink:#10163a;--paper:#fff;--soft:#e9edff;--hot:#ff5b3a;--line:#c5ccec;--mute:#555d85}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--table);color:var(--ink);font:500 16px/1.5 "Familjen Grotesk",system-ui,sans-serif}
+h1,h2,p{margin:0}h1,h2{line-height:1.1}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 18px;border:0;border-radius:10px;background:var(--soft);color:var(--ink);font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.go{background:var(--hot);color:#1b0803}
+button.ghost{background:transparent;color:#fff;border:1.5px solid #ffffff80}
+button.link{background:none;padding:0 6px;text-decoration:underline;text-underline-offset:3px;font-weight:500}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+input[type=text]{width:100%;min-height:48px;padding:8px 14px;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+label{display:block;font-weight:700;margin-bottom:6px}
+.wrap{width:min(1120px,100%);margin:auto;padding-inline:16px}
+
+#home{min-height:100vh;display:grid;place-items:center;padding:32px 16px}
+#home>div{width:min(860px,100%);display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+#home h1{color:#fff;font-size:clamp(36px,6vw,54px)}
+.fan{display:flex;justify-content:center;padding:24px 0 40px}
+.fan i{font-style:normal;width:96px;height:136px;margin-inline:-9px;border-radius:12px;background:#fff;display:grid;place-items:center;font-size:40px;font-weight:700;box-shadow:0 8px 0 #10206e55}
+.fan i:nth-child(1){transform:rotate(-16deg) translateY(14px)}.fan i:nth-child(2){transform:rotate(-5deg)}
+.fan i:nth-child(3){transform:rotate(6deg);background:var(--hot)}.fan i:nth-child(4){transform:rotate(17deg) translateY(16px)}
+form.box{background:#fff;border-radius:18px;padding:28px;display:grid;gap:16px}
+form.box button{width:100%}
+form.box small{font-size:14px;color:var(--mute);font-weight:500}
+
+header{color:#fff;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-block:16px}
+header b{font-size:20px;margin-right:auto}
+#room main{padding-block:12px 28px;color:#fff}
+#story{font-size:clamp(26px,4vw,38px);overflow-wrap:anywhere}
+#storyForm{display:flex;gap:10px;max-width:760px}
+#storyForm input{color:var(--ink)}
+#status{margin-top:8px;font-size:18px}
+#seats{list-style:none;margin:28px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:22px 18px}
+#seats li{width:104px;text-align:center;position:relative}
+#seats li.off{opacity:.5}
+#seats span{display:block;font-size:15px;line-height:1.25;margin-top:8px;overflow-wrap:anywhere}
+#seats small{font-size:13px}
+.face{height:128px;width:92px;margin:auto;border-radius:12px;display:grid;place-items:center;font-size:36px;font-weight:700}
+.face.wait{border:2px dashed #ffffff80;font-size:15px;font-weight:500}
+.face.back{border:6px solid #fff;background:repeating-linear-gradient(45deg,var(--hot) 0 7px,#d93f20 7px 14px)}
+.face.open{background:#fff;color:var(--ink);animation:flip .35s}
+.face.top{background:var(--hot);color:#1b0803}
+@keyframes flip{from{transform:scaleX(0)}}
+.kick{position:absolute;top:-14px;right:-8px;min-height:32px;width:32px;padding:0;border-radius:50%;background:var(--deep);color:#fff;line-height:1}
+#adminBar{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+
+#result{background:var(--deep);color:#fff;padding-block:28px}
+#result .wrap{display:grid;grid-template-columns:auto 1fr;gap:20px 56px;align-items:center}
+.nums{display:flex;gap:32px;flex-wrap:wrap}
+.nums strong{display:block;font-size:44px;line-height:1.05}
+.bar{display:grid;grid-template-columns:64px 1fr 72px;gap:12px;align-items:center;margin:6px 0}
+.bar b{text-align:right}.bar u{display:block;height:18px;border-radius:4px;background:#fff}
+.bar.top u{background:var(--hot)}
+#finals{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#finals button{min-width:52px}#finals .on{background:var(--hot)}
+
+#low{background:#fff;padding-block:28px 40px}
+#hand{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0 20px}
+#hand button{width:76px;height:106px;padding:0;border:2px solid var(--line);border-radius:12px;background:#fff;font-size:28px;transition:transform .12s}
+#hand button.sel{border-color:var(--ink);background:var(--ink);color:#fff;transform:translateY(-8px)}
+#hand button.done{border-color:var(--hot);background:var(--hot);color:#1b0803}
+.row{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
+.check{margin:0;display:flex;align-items:center;gap:8px;min-height:44px;font-weight:500;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--ink)}
+#hist{margin-top:36px;border-top:1.5px solid var(--line);padding-top:22px}
+#hist ol{list-style:none;margin:12px 0;padding:0}
+#hist li{display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
+#hist li span{overflow-wrap:anywhere}#hist li small{grid-column:1/-1;color:var(--mute);font-size:14px}
+dialog{border:0;border-radius:18px;padding:26px;width:min(440px,calc(100% - 32px));color:var(--ink)}
+dialog::backdrop{background:#0a1140b0}
+dialog form{display:grid;gap:14px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:10px;max-width:calc(100% - 32px);box-shadow:0 0 0 2px #fff}
+@media(max-width:720px){#home>div{grid-template-columns:1fr;gap:20px}.fan{padding:12px 0 24px}#result .wrap{grid-template-columns:minmax(0,1fr)}#seats{gap:20px 10px}#seats li{width:92px}.face{width:80px;height:112px}#hand{gap:8px}#hand button{width:64px;height:90px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<section id="home" hidden>
+  <div>
+    <div>
+      <div class="fan" aria-hidden="true"><i>4</i><i>8</i><i>16</i><i>24</i></div>
+      <h1 id="homeTitle">Planning poker</h1>
+    </div>
+    <form class="box" id="enter">
+      <div><label for="name">Seu nome</label><input type="text" id="name" maxlength="30" autocomplete="name" required></div>
+      <button class="go" id="enterBtn">Criar sala</button>
+      <small id="enterHint">Quem cria a sala é o adm e recebe um link para mandar aos colegas.</small>
+    </form>
+  </div>
+</section>
+
+<section id="room" hidden>
+  <header class="wrap">
+    <b>Planning poker</b>
+    <span id="link"></span>
+    <button class="ghost" id="copy">Copiar link</button>
+    <button class="ghost" id="leave">Sair</button>
+  </header>
+  <main class="wrap">
+    <h1 id="story"></h1>
+    <form id="storyForm" hidden><input type="text" id="storyInput" maxlength="140" placeholder="História em votação" aria-label="História em votação"><button>Salvar</button></form>
+    <p id="status" role="status"></p>
+    <ul id="seats"></ul>
+    <div id="adminBar" hidden>
+      <button class="go" id="reveal">Revelar votos</button>
+      <button class="go" id="next">Próxima história</button>
+      <button class="ghost" id="again">Votar de novo</button>
+      <button class="ghost" id="editCards">Editar cartas</button>
+    </div>
+  </main>
+  <div id="result" hidden><div class="wrap"><div class="nums" id="nums"></div><div id="bars"></div><div id="finals"></div></div></div>
+  <div id="low"><div class="wrap">
+    <div id="play">
+      <h2 id="handTitle"></h2>
+      <div id="hand"></div>
+      <div class="row"><button class="go" id="confirm">Confirmar voto</button><label class="check"><input type="checkbox" id="watch">Só observar</label></div>
+    </div>
+    <div id="hist" hidden><div class="row"><h2>Histórias estimadas</h2><button class="link" id="copyHist">Copiar lista</button></div><ol id="histList"></ol></div>
+  </div></div>
+</section>
+
+<dialog id="cardsDlg"><form method="dialog" id="cardsForm">
+  <h2>Editar cartas</h2>
+  <div><label for="cardsInput">Valores separados por espaço</label><input type="text" id="cardsInput"></div>
+  <p>Trocar as cartas zera os votos desta rodada.</p>
+  <div class="row"><button class="go" value="ok">Salvar cartas</button><button value="no" formnovalidate>Cancelar</button></div>
+</form></dialog>
+<dialog id="forceDlg"><form method="dialog">
+  <h2>Revelar sem todos os votos?</h2>
+  <p id="forceText"></p>
+  <div class="row"><button class="go" value="ok">Revelar mesmo assim</button><button value="no">Esperar</button></div>
+</form></dialog>
+<div id="toast" role="alert" hidden></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+let key = store.get('pp-key');
+if (!/^[a-f0-9]{32}$/.test(key || '')) {
+  key = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  store.set('pp-key', key);
+}
+let code = location.hash.slice(1).toUpperCase();
+let state = null, picked = null, stream = null, retry = 0, toastTimer = 0;
+
+function toast(msg) {
+  $('toast').textContent = msg;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').hidden = true, 4000);
+}
+
+async function post(path, body) {
+  let r;
+  try {
+    r = await fetch(`/api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, ...body }) });
+  } catch {
+    throw Object.assign(new Error('Sem conexão com o servidor.'), { status: 0 });
+  }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || 'Algo deu errado.'), { status: r.status });
+  return data;
+}
+const act = (action, body) => post(`${code}/${action}`, body).then(() => true, e => { toast(e.message); return false; });
+
+function showHome() {
+  if (stream) stream.close();
+  stream = null;
+  state = null;
+  $('room').hidden = true;
+  $('home').hidden = false;
+  $('homeTitle').textContent = code ? 'Entrar na votação' : 'Planning poker';
+  $('enterBtn').textContent = code ? 'Entrar na sala' : 'Criar sala';
+  $('enterHint').textContent = code ? `Sala ${code}` : 'Quem cria a sala é o adm e recebe um link para mandar aos colegas.';
+  $('name').value = store.get('pp-name') || '';
+  $('name').focus();
+}
+
+function connect() {
+  if (stream) stream.close();
+  const es = stream = new EventSource(`/api/${code}/events?key=${key}`);
+  es.onmessage = e => { retry = 0; render(JSON.parse(e.data)); };
+  es.addEventListener('removed', () => { es.close(); showHome(); toast('Você saiu da sala.'); });
+  es.onerror = () => {
+    if (es !== stream) return;
+    $('status').textContent = 'Reconectando…';
+    if (es.readyState === EventSource.CLOSED) setTimeout(recover, Math.min(8000, 1000 * 2 ** retry++));
+  };
+}
+
+async function recover() {
+  if (!state) return;
+  const name = store.get('pp-name') || 'Sem nome';
+  try {
+    await post(`${code}/join`, { name });
+    connect();
+  } catch (e) {
+    if (e.status === 404 && state.you.admin) {
+      try {
+        await post('rooms', { name, code, cards: state.cards });
+        toast('O servidor reiniciou. A sala foi recriada.');
+        return connect();
+      } catch {}
+    }
+    setTimeout(recover, Math.min(8000, 1000 * 2 ** retry++));
+  }
+}
+
+const num = v => /^\d+([.,]\d+)?$/.test(v) ? parseFloat(v.replace(',', '.')) : null;
+const fmt = n => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+const label = v => num(v) === null ? v : `${v}h`;
+const avg = votes => {
+  const n = votes.map(num).filter(v => v !== null);
+  return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null;
+};
+
+function render(s) {
+  if (!state || state.round !== s.round || s.revealed) picked = null;
+  state = s;
+  $('home').hidden = true;
+  $('room').hidden = false;
+  const { you } = s;
+  const voters = s.people.filter(p => p.voter && (p.online || p.voted));
+  const missing = voters.filter(p => !p.voted);
+  const votes = s.people.filter(p => p.vote !== null).map(p => p.vote);
+  const count = {};
+  votes.forEach(v => count[v] = (count[v] || 0) + 1);
+  const max = Math.max(0, ...Object.values(count));
+  const isTop = v => votes.length > 1 && max > 1 && count[v] === max;
+
+  $('link').textContent = `Sala ${s.code}`;
+  $('storyForm').hidden = !you.admin;
+  $('story').hidden = you.admin;
+  $('story').textContent = s.story || 'Aguardando a próxima história';
+  if (document.activeElement !== $('storyInput')) $('storyInput').value = s.story;
+
+  $('status').textContent = s.revealed ? 'Votos revelados'
+    : !voters.length ? 'Ninguém para votar ainda'
+    : !missing.length ? (you.admin ? 'Todos votaram. Pode revelar!' : 'Todos votaram. Aguardando o adm revelar.')
+    : `${voters.length - missing.length} de ${voters.length} votaram`;
+
+  $('seats').innerHTML = s.people.map(p => {
+    const face = !p.voter ? '<div class="face wait">observa</div>'
+      : s.revealed && p.vote !== null ? `<div class="face open ${isTop(p.vote) ? 'top' : ''}">${esc(p.vote)}</div>`
+      : s.revealed ? '<div class="face wait">sem voto</div>'
+      : p.voted ? '<div class="face back" role="img" aria-label="Já votou"></div>'
+      : '<div class="face wait">pensando</div>';
+    const tags = [p.id === you.id && 'você', p.admin && 'adm', !p.online && 'offline'].filter(Boolean).join(', ');
+    const kick = you.admin && p.id !== you.id ? `<button class="kick" data-id="${esc(p.id)}" aria-label="Remover ${esc(p.name)}" title="Remover">×</button>` : '';
+    return `<li class="${p.online ? '' : 'off'}">${face}${kick}<span>${esc(p.name)}${tags ? `<br><small>${tags}</small>` : ''}</span></li>`;
+  }).join('');
+
+  $('adminBar').hidden = !you.admin;
+  $('reveal').hidden = s.revealed;
+  $('reveal').disabled = !voters.some(p => p.voted);
+  $('next').hidden = $('again').hidden = !s.revealed;
+  $('editCards').hidden = s.revealed;
+
+  $('result').hidden = !s.revealed;
+  if (s.revealed) {
+    const n = votes.map(num).filter(v => v !== null);
+    const cells = n.length ? [['Média', `${fmt(avg(votes))}h`], ['Menor', `${fmt(Math.min(...n))}h`], ['Maior', `${fmt(Math.max(...n))}h`]] : [];
+    $('nums').innerHTML = cells.map(([t, v]) => `<div>${t}<strong>${v}</strong></div>`).join('');
+    $('bars').innerHTML = s.cards.filter(c => count[c]).map(c =>
+      `<div class="bar ${isTop(c) ? 'top' : ''}"><b>${esc(label(c))}</b><u style="width:${count[c] / max * 100}%"></u><span>${count[c]} ${count[c] > 1 ? 'votos' : 'voto'}</span></div>`).join('');
+    $('finals').innerHTML = you.admin
+      ? `<b>Estimativa final</b>${s.cards.filter(c => num(c) !== null).map(c => `<button data-c="${esc(c)}" class="${s.final === c ? 'on' : ''}" aria-pressed="${s.final === c}">${esc(label(c))}</button>`).join('')}`
+      : s.final ? `<b>Estimativa final: ${esc(label(s.final))}</b>` : '';
+  }
+
+  $('play').hidden = s.revealed;
+  $('watch').checked = !you.voter;
+  renderHand();
+
+  $('hist').hidden = !s.history.length;
+  $('low').hidden = s.revealed && !s.history.length;
+  $('hist').style.cssText = s.revealed ? 'margin-top:0;border:0;padding-top:0' : '';
+  $('histList').innerHTML = s.history.map(h =>
+    `<li><span>${esc(h.story)}</span><b>${h.final ? esc(label(h.final)) : 'sem estimativa'}</b><small>${h.votes.map(v => `${esc(v.name)}: ${esc(label(v.vote))}`).join(' · ')}</small></li>`).reverse().join('');
+}
+
+function renderHand() {
+  const { you, cards } = state;
+  const focus = document.activeElement?.closest?.('#hand button')?.dataset.c;
+  $('handTitle').textContent = !you.voter ? 'Você está observando' : you.vote !== null ? `Seu voto: ${label(you.vote)}` : 'Escolha sua carta, em horas';
+  $('hand').hidden = $('confirm').hidden = !you.voter;
+  $('hand').innerHTML = cards.map(c => {
+    const cls = picked === c ? 'sel' : picked === null && you.vote === c ? 'done' : '';
+    return `<button data-c="${esc(c)}" class="${cls}" aria-pressed="${!!cls}">${esc(c)}</button>`;
+  }).join('');
+  if (focus) [...$('hand').children].find(b => b.dataset.c === focus)?.focus();
+  $('confirm').disabled = picked === null || picked === you.vote;
+  $('confirm').textContent = you.vote === null ? 'Confirmar voto' : picked === null || picked === you.vote ? 'Voto confirmado' : 'Trocar voto';
+}
+
+async function copy(value, ok) {
+  try { await navigator.clipboard.writeText(value); toast(ok); }
+  catch { toast(value); }
+}
+
+$('enter').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('name').value.trim();
+  if (!name) return;
+  store.set('pp-name', name);
+  $('enterBtn').disabled = true;
+  try {
+    const r = await post(code ? `${code}/join` : 'rooms', { name });
+    code = r.code;
+    history.replaceState(null, '', `#${code}`);
+    connect();
+  } catch (err) {
+    toast(err.message);
+    if (err.status === 404) { code = ''; history.replaceState(null, '', '/'); showHome(); }
+  }
+  $('enterBtn').disabled = false;
+};
+$('hand').onclick = e => {
+  const b = e.target.closest('button');
+  if (b) { picked = b.dataset.c; renderHand(); }
+};
+$('confirm').onclick = async () => {
+  const card = picked;
+  if (await act('vote', { card, round: state.round })) { picked = null; renderHand(); }
+};
+$('watch').onchange = e => act('voter', { on: !e.target.checked });
+$('storyForm').onsubmit = e => { e.preventDefault(); $('storyInput').blur(); };
+$('storyInput').onchange = e => act('story', { story: e.target.value });
+$('reveal').onclick = () => {
+  const missing = state.people.filter(p => p.voter && p.online && !p.voted);
+  if (!missing.length) return act('reveal');
+  $('forceText').textContent = `Falta votar: ${missing.map(p => p.name).join(', ')}.`;
+  $('forceDlg').returnValue = '';
+  $('forceDlg').showModal();
+};
+$('forceDlg').onclose = () => { if ($('forceDlg').returnValue === 'ok') act('reveal', { force: true }); };
+$('next').onclick = () => act('next').then(ok => { if (ok) $('storyInput').focus(); });
+$('again').onclick = () => act('again');
+$('editCards').onclick = () => {
+  $('cardsInput').value = state.cards.join(' ');
+  $('cardsDlg').returnValue = '';
+  $('cardsDlg').showModal();
+};
+$('cardsDlg').onclose = () => {
+  if ($('cardsDlg').returnValue !== 'ok') return;
+  const cards = $('cardsInput').value.split(/[\s;]+/).filter(Boolean);
+  cards.length < 2 ? toast('Informe pelo menos 2 cartas.') : act('cards', { cards });
+};
+$('seats').onclick = e => { const b = e.target.closest('.kick'); if (b) act('remove', { id: b.dataset.id }); };
+$('finals').onclick = e => { const b = e.target.closest('button'); if (b) act('final', { card: b.dataset.c }); };
+$('copy').onclick = () => copy(`${location.origin}/#${code}`, 'Link copiado');
+$('copyHist').onclick = () => copy(state.history.map(h => `${h.story}: ${h.final ? label(h.final) : 'sem estimativa'}`).join('\n'), 'Lista copiada');
+$('leave').onclick = async () => {
+  if (!state.you.admin) await act('leave');
+  code = '';
+  history.replaceState(null, '', '/');
+  showHome();
+};
+addEventListener('hashchange', () => { code = location.hash.slice(1).toUpperCase(); showHome(); });
+setInterval(() => { if (state) fetch('/api/ping').catch(() => {}); }, 240000);
+
+const saved = store.get('pp-name');
+if (code && saved) post(`${code}/join`, { name: saved }).then(connect, showHome);
+else showHome();
+}
+</script>
+</body>
+</html>
